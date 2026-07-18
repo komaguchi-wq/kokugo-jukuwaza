@@ -74,8 +74,58 @@
   let screen = 'cats', curCat = null, cur = 0;
   let MARKS = {}; try{ MARKS = JSON.parse(localStorage.getItem('jukuwaza-marks')||'{}'); }catch(e){}
   const SYM = {'○':'#10b981','△':'#b45309','×':'#ef4444'};
+
+  // ===== 家族共有クラウド同期（○△×を端末非依存にする） =====
+  // GAS（kakomon リポジトリの grade-sync.gs と共通）をデプロイし、/exec URL を下の '' に入れると有効。
+  // 未設定の間は従来通り端末内保存のみ。「更新時刻が新しい方」を採用してマージ。
+  const GRADE_SYNC_URL = localStorage.getItem('grade-sync-url') || '';
+  const GRADE_SYNC_APP = 'jukuwaza';
+  const GRADE_SYNC_KEY = 'jukuwaza-marks';
+  const GRADE_SYNC_META = 'jukuwaza-sync-t';
+  let _gsTimer = null, _gsBusy = false;
+  function _gsT(){ try{ return Number(localStorage.getItem(GRADE_SYNC_META)) || 0; }catch(e){ return 0; } }
+  function gradeSyncTouch(){
+    if(!GRADE_SYNC_URL) return;
+    localStorage.setItem(GRADE_SYNC_META, String(Date.now()));
+    clearTimeout(_gsTimer); _gsTimer = setTimeout(gradeSyncPush, 800);
+  }
+  async function gradeSyncPush(){
+    if(!GRADE_SYNC_URL) return;
+    const v = localStorage.getItem(GRADE_SYNC_KEY);
+    if(v == null) return;
+    let t = _gsT();
+    if(!t){ t = Date.now(); localStorage.setItem(GRADE_SYNC_META, String(t)); }  // 導入前データに時刻付与
+    try{
+      await fetch(GRADE_SYNC_URL, { method:'POST', mode:'cors',
+        headers:{'Content-Type':'text/plain'},
+        body: JSON.stringify({ app: GRADE_SYNC_APP, entries: { [GRADE_SYNC_KEY]: { v, t } } }) });
+    }catch(e){ console.warn('gradeSyncPush failed:', e); }
+  }
+  async function gradeSyncPull(){
+    if(!GRADE_SYNC_URL || _gsBusy) return;
+    _gsBusy = true;
+    try{
+      const res = await fetch(GRADE_SYNC_URL + '?app=' + GRADE_SYNC_APP, { mode:'cors' });
+      const json = await res.json();
+      const e = json && json.status === 'ok' && json.entries && json.entries[GRADE_SYNC_KEY];
+      if(e && typeof e.v === 'string' && (localStorage.getItem(GRADE_SYNC_KEY) == null || (e.t||0) > _gsT())){
+        localStorage.setItem(GRADE_SYNC_KEY, e.v);
+        localStorage.setItem(GRADE_SYNC_META, String(e.t||0));
+        try{ MARKS = JSON.parse(e.v) || {}; }catch(_){}
+        render();
+      }
+    }catch(e){ console.warn('gradeSyncPull failed:', e); }
+    finally{ _gsBusy = false; }
+  }
+  if(GRADE_SYNC_URL){
+    gradeSyncPull();   // 起動時に取り込み
+    document.addEventListener('visibilitychange', ()=>{
+      if(document.visibilityState === 'visible'){ gradeSyncPush(); gradeSyncPull(); } });
+    window.addEventListener('online', ()=>gradeSyncPush());
+  }
+
   function setMark(j,m){ if(MARKS[j]===m) delete MARKS[j]; else MARKS[j]=m;
-    localStorage.setItem('jukuwaza-marks', JSON.stringify(MARKS)); render(); }
+    localStorage.setItem('jukuwaza-marks', JSON.stringify(MARKS)); gradeSyncTouch(); render(); }
   function stats(c){
     const inC = PROBLEMS.filter(p=>p.cat===c);
     const done = inC.filter(p=>MARKS[p.juku]).length;          // ○△×のどれかが付いた数
