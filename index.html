@@ -78,7 +78,7 @@
   // ===== 家族共有クラウド同期（○△×を端末非依存にする） =====
   // GAS（kakomon リポジトリの grade-sync.gs と共通）をデプロイし、/exec URL を下の '' に入れると有効。
   // 未設定の間は従来通り端末内保存のみ。「更新時刻が新しい方」を採用してマージ。
-  const GRADE_SYNC_URL = localStorage.getItem('grade-sync-url') || '';
+  const GRADE_SYNC_URL = localStorage.getItem('grade-sync-url') || 'https://script.google.com/macros/s/AKfycbwvfaMQjYIL56_EodEPWsTU27IRHz4FIkkU9GKt2wwSI1bRNEcK5M1tia3VGGwEQVmy/exec';
   const GRADE_SYNC_APP = 'jukuwaza';
   const GRADE_SYNC_KEY = 'jukuwaza-marks';
   const GRADE_SYNC_META = 'jukuwaza-sync-t';
