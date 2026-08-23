@@ -33,6 +33,15 @@
   .cat-card-sub{ font-size:12.5px; color:var(--sub); margin-top:2px; }
   .cat-card-sub b{ font-weight:700; }
   .arrow{ font-size:20px; color:#c7c7cc; }
+  .cat-card-stats{ text-align:right; flex:0 0 auto; }
+  .cat-pct{ font-size:20px; font-weight:700; }
+  .cat-done{ font-size:11px; color:var(--sub); white-space:nowrap; }
+  .bar{ display:flex; height:8px; background:#e8e8ed; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar-good{ background:#34c759; height:100%; }
+  .bar-low{ background:#ff9f0a; height:100%; }
+  .bar-legend{ display:flex; gap:12px; margin-top:5px; font-size:11px; color:var(--sub); }
+  .bar-legend .lg-good{ color:#34c759; font-weight:600; }
+  .bar-legend .lg-low{ color:#ff9f0a; font-weight:600; }
   /* ===== カテゴリ内 ===== */
   .units{ display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; max-height:128px; overflow-y:auto; }
   .unit{ font-size:13px; padding:6px 10px; border:1px solid var(--line); border-radius:20px;
@@ -132,6 +141,15 @@
     const ok   = inC.filter(p=>MARKS[p.juku]==='○').length;    // ○の数
     return { total:inC.length, done, ok };
   }
+  // 棒グラフ（緑=○ / 黄=△× / 灰=未。他アプリと同デザイン）
+  function barBlock(s){
+    if(!(s.total>0)) return '';
+    const pct = n => n/s.total*100;
+    const low = s.done - s.ok;
+    return `<div class="bar" title="緑=○ / 黄=△・× / 灰=未">
+        <div class="bar-good" style="width:${pct(s.ok)}%"></div><div class="bar-low" style="width:${pct(low)}%"></div></div>
+      <div class="bar-legend"><span class="lg-good">○ ${s.ok}</span><span class="lg-low">△ ${low}</span><span>未 ${s.total-s.done}</span></div>`;
+  }
 
   // ===== カテゴリ一覧画面 =====
   function renderCats(){
@@ -141,11 +159,14 @@
       const s = stats(c);
       const dCol = s.done>=s.total ? '#10b981' : '#0a84ff';
       const oCol = s.ok>=s.total ? '#10b981' : '#b45309';
+      const donePct = s.total>0 ? Math.round(s.done/s.total*100) : 0;
       return `<button class="cat-card" data-c="${c}">
         <div class="cat-card-info">
           <div class="cat-card-title">${catLabel(c)}</div>
-          <div class="cat-card-sub">完了率 <b style="color:${dCol}">${s.done}/${s.total}</b>　・　習熟度（○） <b style="color:${oCol}">${s.ok}/${s.total}</b></div>
+          <div class="cat-card-sub">全${s.total}問　・　習熟度（○） <b style="color:${oCol}">${s.ok}/${s.total}</b></div>
+          ${barBlock(s)}
         </div>
+        <div class="cat-card-stats"><div class="cat-pct" style="color:${dCol}">${donePct}%</div><div class="cat-done">完了 ${s.done}/${s.total}</div></div>
         <div class="arrow">›</div>
       </button>`;
     }).join('') + `</div>`;
